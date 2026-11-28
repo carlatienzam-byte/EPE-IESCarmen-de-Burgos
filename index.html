@@ -262,6 +262,36 @@ AFRAME.registerComponent('portal-energy', {
 });
 
 /* =========================
+   🏮 BRILLO-EMISIVO
+   Hace que un .glb "brille" con material emisivo en lugar de llevar una
+   point light dinámica (muy cara en móvil y en Quest). El atributo
+   material="" no afecta a las mallas de un gltf-model, por eso se
+   recorre el modelo al cargarse y se ajusta cada material.
+========================= */
+AFRAME.registerComponent('brillo-emisivo', {
+  schema: {
+    color: { type: 'color', default: '#ffb347' },
+    intensity: { type: 'number', default: 0.6 }
+  },
+  init: function () {
+    this.el.addEventListener('model-loaded', () => {
+      const mesh = this.el.getObject3D('mesh');
+      if (!mesh) return;
+      mesh.traverse((node) => {
+        if (!node.isMesh || !node.material) return;
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        mats.forEach((mat) => {
+          if (!mat.emissive) return;
+          mat.emissive.set(this.data.color);
+          mat.emissiveIntensity = this.data.intensity;
+          mat.needsUpdate = true;
+        });
+      });
+    });
+  }
+});
+
+/* =========================
    🏷️ CANVAS-LABEL
    El componente "text" de A-Frame carga su fuente desde cdn.aframe.io por
    red — y esa petición se estaba perdiendo (probablemente interceptada por
@@ -850,19 +880,22 @@ document.addEventListener('DOMContentLoaded', () => {
         position="-4 0 -10" scale="1.5 1.5 1.5" rotation="0 -90 0">
     </a-gltf-model>
 
+    <!-- FAROLES: solo el primero lleva luz real; los otros dos simulan el
+         brillo con material emisivo (componente brillo-emisivo), mucho más
+         barato de renderizar en móvil y en Quest. -->
     <a-gltf-model src="modelos/farol_opt.glb" 
         position="18 0 -48" scale="0.02 0.02 0.02">
       <a-light type="point" position="18 0 -45" color="#ffb347" intensity="5" distance="15"></a-light>
     </a-gltf-model>
 
     <a-gltf-model src="modelos/farol_opt.glb" 
-        position="30 0 -45" scale="0.02 0.02 0.02">
-      <a-light type="point" position="18 0 -45" color="#ffb347" intensity="5" distance="15"></a-light>
+        position="30 0 -45" scale="0.02 0.02 0.02"
+        brillo-emisivo="color: #ffb347; intensity: 0.6">
     </a-gltf-model>
 
     <a-gltf-model src="modelos/farol_opt.glb" 
-        position="-15 0 -35" scale="0.02 0.02 0.02">
-      <a-light type="point" position="18 0 -45" color="#ffb347" intensity="5" distance="15"></a-light>
+        position="-15 0 -35" scale="0.02 0.02 0.02"
+        brillo-emisivo="color: #ffb347; intensity: 0.6">
     </a-gltf-model>
 
     <a-gltf-model src="modelos/pozo_opt.glb" 
