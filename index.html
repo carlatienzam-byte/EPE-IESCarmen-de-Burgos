@@ -110,6 +110,12 @@ function goWorld(id) {
 
   aislarMundos(id);
 
+  // Al volver al hub, el Capitán Clark cambia de sitio
+  if (id === '#world_1') {
+    const cap = document.querySelector('#grupoCapitan');
+    if (cap && cap.components['capitan-aleatorio']) cap.components['capitan-aleatorio'].recolocar();
+  }
+
   const rig = document.querySelector('#playerRig');
   const p = (id === '#world_1' && spawnRegreso[origen]) || spawnPoints[id];
   if (rig && p) {
@@ -288,6 +294,45 @@ AFRAME.registerComponent('brillo-emisivo', {
         });
       });
     });
+  }
+});
+
+/* =========================
+   🎲 CAPITAN-ALEATORIO
+   Coloca el grupo de los cinco Capitán Clark en uno de varios sitios del
+   hub elegido al azar, al cargar la página y cada vez que se vuelve al
+   hub desde otro mundo (nunca repite el sitio anterior).
+   Los sitios se calcularon sobre la geometría de backrooms_vr.glb
+   (escala 1.25): pasillo libre de al menos 7 m con 0,9 m a cada lado,
+   alcanzable a pie, a más de 5 m de los portales y a más de 4 m de los
+   puntos de aparición. rotY gira el grupo entero (0 = la fila cae
+   hacia -Z, como en el sitio original).
+========================= */
+const sitiosCapitan = [
+  { x: -23.846, z: 18.235, rotY: 0 },    // sitio original
+  { x: -7.0,  z: 5.7,  rotY: 90 },       // pasillo de la salida
+  { x: -37.0, z: 2.7,  rotY: 180 },
+  { x: -45.0, z: 9.2,  rotY: 0 },
+  { x: -44.5, z: -4.3, rotY: -90 },
+  { x: -57.0, z: 16.7, rotY: 90 },
+  { x: -65.0, z: 6.7,  rotY: 180 },
+  { x: -73.0, z: 13.2, rotY: 0 },
+  { x: -85.0, z: -3.8, rotY: 180 }
+];
+AFRAME.registerComponent('capitan-aleatorio', {
+  init: function () {
+    this.ultimo = -1;
+    this.recolocar();
+  },
+  recolocar: function () {
+    let i;
+    do { i = Math.floor(Math.random() * sitiosCapitan.length); }
+    while (sitiosCapitan.length > 1 && i === this.ultimo);
+    this.ultimo = i;
+    const s = sitiosCapitan[i];
+    this.el.object3D.position.set(s.x, 0, s.z);
+    this.el.object3D.rotation.set(0, THREE.MathUtils.degToRad(s.rotY), 0);
+    console.log('[capitan-aleatorio] sitio', i, s);
   }
 });
 
@@ -595,11 +640,17 @@ document.addEventListener('DOMContentLoaded', () => {
     <a-gltf-model src="backrooms_vr.glb"
                   scale="1.25 1.25 1.25"></a-gltf-model>
 
- <a-gltf-model id="cap1" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 1.31352 18.23469" rotation="0 90 0"></a-gltf-model>
- <a-gltf-model id="cap2" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 1.2204 16.72182" rotation="0 90 -20"></a-gltf-model>
- <a-gltf-model id="cap3" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 0.93728 14.99164" rotation="0 90 -40"></a-gltf-model>
- <a-gltf-model id="cap4" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 0.54345 13.63034" rotation="0 90 -50"></a-gltf-model>
- <a-gltf-model id="cap5" src="captain_clark.glb" scale="3 3 3" gltf-model="captain_clark.glb" position="-23.846 0.22743 11.68413" rotation="0 90 -60"></a-gltf-model>
+    <!-- 🎲 CAPITÁN CLARK: el grupo entero se recoloca al azar en el hub
+         (componente capitan-aleatorio). Las posiciones de los cinco son
+         relativas al grupo; la luz puntual viaja con ellos. -->
+    <a-entity id="grupoCapitan" capitan-aleatorio>
+      <a-gltf-model id="cap1" src="captain_clark.glb" scale="3 3 3" position="0 1.31352 0" rotation="0 90 0"></a-gltf-model>
+      <a-gltf-model id="cap2" src="captain_clark.glb" scale="3 3 3" position="0 1.2204 -1.51287" rotation="0 90 -20"></a-gltf-model>
+      <a-gltf-model id="cap3" src="captain_clark.glb" scale="3 3 3" position="0 0.93728 -3.24305" rotation="0 90 -40"></a-gltf-model>
+      <a-gltf-model id="cap4" src="captain_clark.glb" scale="3 3 3" position="0 0.54345 -4.60435" rotation="0 90 -50"></a-gltf-model>
+      <a-gltf-model id="cap5" src="captain_clark.glb" scale="3 3 3" position="0 0.22743 -6.55056" rotation="0 90 -60"></a-gltf-model>
+      <a-light type="point" color="#ffdca8" intensity="0.7" distance="60" position="0.046 5 -3.235"></a-light>
+    </a-entity>
 
     <a-plane rotation="-90 0 0"
              width="50" height="50"
@@ -613,7 +664,7 @@ document.addEventListener('DOMContentLoaded', () => {
          escena, los materiales estándar de un glTF no reciben nada de luz. -->
     <a-light type="ambient" color="#fff3e0" intensity="0.6"></a-light>
     <a-light type="directional" color="#ffffff" intensity="0.8" position="10 15 5"></a-light>
-    <a-light type="point" color="#ffdca8" intensity="0.7" distance="60" position="-23.8 5 15"></a-light>
+    <!-- (la luz puntual del Capitán Clark va ahora dentro de #grupoCapitan) -->
 
     <!-- 🔮 PORTAL → WORLD 2 -->
     <a-entity id="portal_world2" 
